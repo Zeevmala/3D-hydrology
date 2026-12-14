@@ -141,6 +141,50 @@ def test_destination_rules_for_each_kind_of_outlet() -> None:
     ).all()
 
 
+def test_egypt_outlets_on_the_south_edge_are_red_and_on_the_west_edge_sinai() -> None:
+    import shapely
+
+    from hydro3d.grid import to_delivery_crs
+
+    nrows, ncols = 9, 9
+    z = np.zeros((nrows, ncols), dtype=np.float32)
+    kind = np.zeros((nrows, ncols), dtype=np.uint8)
+    grid = make_grid(nrows, ncols)
+    egypt = shapely.box(grid.x0, grid.y0 - nrows * grid.cell_m, grid.x0 + 4 * grid.cell_m, grid.y0)
+    # The domain's south bound is the south side of the bottom row.
+    _, south = to_delivery_crs(
+        np.array([grid.x0 + 2 * grid.cell_m]), np.array([grid.y0 - nrows * grid.cell_m])
+    )
+    flow = compute_flow(z.copy(), kind, grid, egypt, 30.5, south_lat=float(south[0]))
+    dest = flow.dest.reshape(nrows, ncols)
+    # Bottom row inside Egypt: Wadi Watir's side, to the Gulf of Aqaba outside the grid.
+    assert dest[8, 1] == DEST_RED and dest[8, 2] == DEST_RED and dest[8, 3] == DEST_RED
+    # West column and top row inside Egypt: Wadi El-Arish, to the Mediterranean.
+    assert dest[4, 0] == DEST_SINAI and dest[1, 0] == DEST_SINAI and dest[0, 2] == DEST_SINAI
+    # Outside Egypt the south edge stays `other`.
+    assert dest[8, 6] == DEST_OTHER
+    # Without a south bound every Egypt edge outlet is `sinai`, as before.
+    plain = compute_flow(z.copy(), kind, grid, egypt, 30.5).dest.reshape(nrows, ncols)
+    assert plain[8, 2] == DEST_SINAI
+
+
+def d8_target(south_east: float) -> int:
+    """Downstream cell of the centre of a 5 x 5 grid: east neighbour at 9.0, south-east as given."""
+    z = np.full((5, 5), 20.0, dtype=np.float32)
+    z[0, :] = z[-1, :] = z[:, 0] = z[:, -1] = 0.0
+    z[2, 2], z[2, 3], z[3, 3] = 10.0, 9.0, south_east
+    flow = run(z, np.zeros((5, 5), dtype=np.uint8), cell_m=1.0)
+    assert flow.filled_cells == 0
+    return int(flow.ds[2 * 5 + 2])
+
+
+def test_d8_compares_slopes_not_drops() -> None:
+    # East drops 1.0 over one cell. South-east drops 1.3 over sqrt(2) cells: slope 0.919, less steep.
+    assert d8_target(8.7) == 2 * 5 + 3
+    # South-east drops 1.5: slope 1.061, steeper than east.
+    assert d8_target(8.5) == 3 * 5 + 3
+
+
 def test_filled_surface_matches_pyflwdir() -> None:
     for seed in range(6):
         z, kind = random_terrain(seed, 40, 50)

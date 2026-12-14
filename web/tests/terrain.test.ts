@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { flattenOpenSea, isOpenSea, parseDemUrl, tilePixelLat, tilePixelLng } from "../src/map/terrain.ts";
+import { TerrainStatus, flattenOpenSea, isOpenSea, isTerrainError, parseDemUrl, tilePixelLat, tilePixelLng } from "../src/map/terrain.ts";
 
 /** Terrarium: elevation = R × 256 + G + B / 256 − 32768. */
 const terrarium = (metres: number): [number, number, number] => {
@@ -137,5 +137,41 @@ describe("parseDemUrl", () => {
     for (const url of ["hydrodem://12/2446", "hydrodem://a/b/c", "hydrodem://12/-1/3", "https://example.com/1/2/3", "hydrodem://3/9/1"]) {
       expect(() => parseDemUrl(url), url).toThrowError(/hydrodem/);
     }
+  });
+});
+
+describe("TerrainStatus", () => {
+  it("warns while no terrain tile has loaded, once", () => {
+    const status = new TerrainStatus();
+    expect(status.tileFailed()).toBe("warn");
+    expect(status.tileFailed()).toBe("none");
+  });
+
+  it("clears the warning when a tile loads and stays quiet about later failures", () => {
+    const status = new TerrainStatus();
+    expect(status.tileFailed()).toBe("warn");
+    expect(status.tileLoaded()).toBe("clear");
+    expect(status.tileLoaded()).toBe("none");
+    // One tile answering 500 among tiles that load does not make the map flat.
+    expect(status.tileFailed()).toBe("none");
+  });
+
+  it("says nothing when tiles load from the start", () => {
+    const status = new TerrainStatus();
+    expect(status.tileLoaded()).toBe("none");
+    expect(status.tileFailed()).toBe("none");
+  });
+});
+
+describe("isTerrainError", () => {
+  it("knows a terrain error by its source or by the tile loader's message", () => {
+    expect(isTerrainError("dem-terrain", "anything", ["dem-terrain", "dem-shade"])).toBe(true);
+    expect(isTerrainError(undefined, "terrain tile 8/152/104: HTTP 500", ["dem-terrain", "dem-shade"])).toBe(true);
+    expect(isTerrainError(undefined, "terrain tile 8/152/104: Failed to fetch", ["dem-terrain", "dem-shade"])).toBe(true);
+  });
+
+  it("does not take a failed fetch from another source for terrain", () => {
+    expect(isTerrainError(undefined, "Failed to fetch", ["dem-terrain", "dem-shade"])).toBe(false);
+    expect(isTerrainError("streams", "NetworkError when attempting to fetch resource.", ["dem-terrain", "dem-shade"])).toBe(false);
   });
 });

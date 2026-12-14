@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from hydro3d.config import CHECKPOINTS, DEST_DEAD
+from hydro3d.config import CHECKPOINTS, DEST_DEAD, DEST_RED, DEST_SINAI
 from hydro3d.formats import DIST_UNIT_KM, VERTEX_SCALE, read_lookup, read_network
 from hydro3d.grid import to_grid_crs
 from hydro3d.validate import check_lookup, check_network, trace
@@ -63,3 +63,30 @@ def test_the_jordan_reaches_the_dead_sea_through_the_kinneret() -> None:
     assert found is not None and found.dest == DEST_DEAD and found.dist_km > 180.0
     jordan = {i for i, name in enumerate(network.names) if name["en"] == "River Jordan"}
     assert sum(float(network.length_km[s]) for s in found.segments if int(network.name[s]) in jordan) > 100.0
+
+
+def test_sinai_drains_south_to_the_red_sea_and_west_to_the_mediterranean() -> None:
+    """Wadi Watir's side leaves by the south edge (`red`); Wadi El-Arish's by the west edge (`sinai`)."""
+    network = read_network(DATA / "network.bin.gz")
+    lookup = read_lookup(DATA / "lookup.bin.gz")
+    for lng, lat, dest in ((34.5, 29.4, DEST_RED), (34.3, 29.38, DEST_RED), (34.2, 30.0, DEST_SINAI)):
+        found = trace(lookup, network, lng, lat)
+        assert found is not None and found.dest == dest == found.end_dest, (lng, lat)
+    outlets = np.flatnonzero(network.next == -1)
+    end = network.verts[network.vert_start[1:].astype(np.int64) - 1][outlets] / VERTEX_SCALE
+    on_south_edge = end[:, 1] < lookup.lat0 - lookup.height * lookup.cell_deg + 0.005
+    assert not (network.dest[outlets][on_south_edge] == DEST_SINAI).any()
+
+
+def test_basins_hold_their_sea_and_the_dead_sea() -> None:
+    import shapely
+
+    basins = json.loads((DATA / "basins.geojson").read_text(encoding="utf-8"))
+    shapes = {f["properties"]["dest"]: shapely.geometry.shape(f["geometry"]) for f in basins["features"]}
+    for dest, lng, lat in (
+        (1, 34.6, 32.1),
+        (DEST_RED, 34.93, 29.45),
+        (DEST_DEAD, 35.5, 31.55),
+        (1, 34.8, 32.08),
+    ):
+        assert shapes[dest].contains(shapely.Point(lng, lat)), (dest, lng, lat)

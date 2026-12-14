@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data: https://s3.amazonaws.com; connect-src 'self' blob: data: https://s3.amazonaws.com; worker-src blob: 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; connect-src 'self' blob: data: https://s3.amazonaws.com/elevation-tiles-prod/terrarium/; worker-src blob: 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
     />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="color-scheme" content="dark" />
@@ -39,7 +39,7 @@
       <p id="status" class="hy-status cw-small" role="status" aria-live="polite" hidden></p>
     </header>
 
-    <nav class="hy-controls" data-i18n-label="mapLabel">
+    <nav class="hy-controls" data-i18n-label="controlsLabel">
       <div class="cw-control hy-zoom">
         <button id="zoom-in" class="cw-control__button" type="button" data-i18n-label="zoomIn">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>
@@ -105,8 +105,13 @@
     </section>
 
     <div id="error" class="hy-error" role="alert" hidden>
-      <h2 class="cw-title-2" data-i18n="errorTitle"></h2>
-      <p data-i18n="errorNote"></p>
+      <div class="hy-card__head">
+        <h2 id="error-title" class="cw-title-2" data-i18n="errorTitle"></h2>
+        <button id="error-close" class="hy-icon-button" type="button" data-i18n-label="close">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg>
+        </button>
+      </div>
+      <p id="error-note" data-i18n="errorNote"></p>
       <p id="error-detail" class="cw-data" dir="ltr"></p>
     </div>
 

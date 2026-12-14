@@ -11,12 +11,23 @@ from numpy.typing import NDArray
 from rasterio.transform import Affine
 from rasterio.warp import Resampling, reproject
 
-from hydro3d.config import DELIVERY_CRS, GRID_CRS
+from hydro3d.config import DELIVERY_CRS
 from hydro3d.grid import Grid
 
 log = logging.getLogger(__name__)
 
 TILE_PIXELS = 3600
+
+# EPSG:2039 with the Helmert of "Israel 1993 to WGS 84 (2)" (EPSG:1073) written out, in the
+# position-vector form that +towgs84 takes. Given "EPSG:2039", GDAL's warper applies that shift only
+# inside its area of use (34.17..35.69 E, 29.45..33.28 N) and none outside, which put the DEM about
+# 77 m off the grid there. pyproj in `grid.py` applies it everywhere; this string makes the warp do
+# the same. `test_sources.py` holds the two together.
+WARP_GRID_CRS = (
+    "+proj=tmerc +lat_0=31.7343936111111 +lon_0=35.2045169444444 +k=1.0000067 "
+    "+x_0=219529.584 +y_0=626907.39 +ellps=GRS80 "
+    "+towgs84=23.772,17.49,17.859,-0.3132,-1.85274,1.67299,-5.4262 +units=m +no_defs"
+)
 
 
 class DemError(ValueError):
@@ -84,7 +95,7 @@ def warp_to_grid(
         src_transform=transform,
         src_crs=DELIVERY_CRS,
         dst_transform=grid.transform,
-        dst_crs=GRID_CRS,
+        dst_crs=WARP_GRID_CRS,
         dst_nodata=np.nan,
         resampling=Resampling.average,
         num_threads=threads,
@@ -109,6 +120,7 @@ def load_dem(
                 grid.y0,
                 grid.cell_m,
                 grid.shape,
+                WARP_GRID_CRS,
             )
         ).encode()
     ).hexdigest()[:16]

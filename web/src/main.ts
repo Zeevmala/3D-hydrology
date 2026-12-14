@@ -13,10 +13,10 @@ import { TraceError, trace, type TraceResult } from "./data/trace.ts";
 import { applyLang, format, langFromSearch, t, type StringKey } from "./i18n.ts";
 import { SOURCE, Trail } from "./map/layers.ts";
 import { buildStyle, cw } from "./map/style.ts";
-import { registerDemProtocol } from "./map/terrain.ts";
+import { TerrainStatus, isTerrainError, registerDemProtocol } from "./map/terrain.ts";
 import { displayName, hideCard, showCard } from "./ui/card.ts";
 import { initControls, renderAbout, setLegendVisible } from "./ui/controls.ts";
-import { byId } from "./ui/dom.ts";
+import { byId, escapeClosesCard } from "./ui/dom.ts";
 import { renderLegend } from "./ui/legend.ts";
 import { findLocality, initSearch } from "./ui/search.ts";
 
@@ -66,6 +66,10 @@ function domainContains(domain: Dataset["manifest"]["domain"], [lng, lat]: reado
 
 async function start(): Promise<void> {
   applyLang(document, lang);
+  // The error box can be closed: after a data error the map behind it still works, without streams.
+  byId("error-close").addEventListener("click", () => {
+    byId("error").hidden = true;
+  });
   showStatus("loading");
   setWorkerUrl(workerUrl);
   registerDemProtocol(addProtocol);
@@ -126,20 +130,24 @@ async function start(): Promise<void> {
   };
   window.__hydro = debug;
 
-  let terrainWarned = false;
+  // Without terrain tiles the map is flat and still shows streams. The status line says so while
+  // no terrain tile has loaded, and stops saying so when one does.
+  const terrain = new TerrainStatus();
+  const demSources: readonly string[] = [SOURCE.demTerrain, SOURCE.demShade];
   map.on("error", (event) => {
     const message = event.error?.message ?? String(event.error);
     const sourceId = (event as { sourceId?: string }).sourceId;
-    if (sourceId === SOURCE.demTerrain || sourceId === SOURCE.demShade || /terrain tile|Failed to fetch|NetworkError/.test(message)) {
-      // Without terrain tiles the map is flat and still shows streams; say so once.
-      if (!terrainWarned) {
-        terrainWarned = true;
-        console.warn(`3D-hydrology: terrain tiles are unavailable (${message})`);
-        showStatus("terrainUnavailable");
-      }
+    if (isTerrainError(sourceId, message, demSources)) {
+      console.warn(`3D-hydrology: a terrain tile did not load (${message})`);
+      if (terrain.tileFailed() === "warn") showStatus("terrainUnavailable");
       return;
     }
     console.error(`3D-hydrology: map error: ${message}`);
+  });
+  map.on("sourcedata", (event) => {
+    const tile = (event as { tile?: { state?: string } }).tile;
+    if (!demSources.includes(event.sourceId) || tile?.state !== "loaded") return;
+    if (terrain.tileLoaded() === "clear") clearStatus("terrainUnavailable");
   });
 
   const canvas = map.getCanvas();
@@ -182,11 +190,14 @@ async function start(): Promise<void> {
     };
 
     const closeCard = (): void => {
+      // Focus goes back to the map only when closing the card would otherwise lose it.
+      const active = document.activeElement;
+      const focusLost = active === null || active === document.body || byId("card").contains(active);
       hideCard();
       trail.clear();
       debug.lastTrace = null;
       setPlaceParam(null);
-      canvas.focus();
+      if (focusLost) canvas.focus();
     };
 
     const goTo = (place: Locality, moveCamera: boolean, animate: boolean): void => {
@@ -213,7 +224,7 @@ async function start(): Promise<void> {
     });
     byId("card-close").addEventListener("click", closeCard);
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && !byId("card").hidden && !byId<HTMLDialogElement>("about").open) closeCard();
+      if (escapeClosesCard(event, { cardHidden: byId("card").hidden !== false, aboutOpen: byId<HTMLDialogElement>("about").open })) closeCard();
     });
 
     initSearch(byId<HTMLFormElement>("search"), byId<HTMLInputElement>("search-input"), byId<HTMLDataListElement>("localities"), localities, lang, {
@@ -233,9 +244,14 @@ async function start(): Promise<void> {
   debug.ready = true;
 }
 
+// Anything that is not the data failing: no WebGL2, a broken page. The data-error wording
+// ("shown without streams") would be false here, and nothing is still loading.
 start().catch((error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);
   console.error(`3D-hydrology: ${message}`);
+  byId("status").hidden = true;
+  byId("error-title").textContent = t("fatalTitle", lang);
+  byId("error-note").textContent = t("fatalNote", lang);
   byId("error-detail").textContent = message;
   byId("error").hidden = false;
 });

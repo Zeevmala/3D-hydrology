@@ -10,11 +10,16 @@ dist/
 .factory-run/
 
 # Pipeline inputs and outputs are never committed (docs/designs/3d-hydrology.md, Delivery).
+# The data directories are anchored: a bare `data/` also ignored the source directory web/src/data/.
 .cache/
-data/
+/data/
+/pipeline/data/
 web/public/data/
 web/public/fixture/
 *.tif
 *.parquet
 *.bin
 *.bin.gz
+*.npy
+*.npz
+*.pkl

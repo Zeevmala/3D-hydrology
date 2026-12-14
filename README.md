@@ -18,17 +18,17 @@ cd web && npm run verify:site -- http://127.0.0.1:4173/             # headless b
 
 Needs `uv`, Node 22 and, for `verify:site`, a Chromium (`VERIFY_CHROMIUM_PATH`, or `npx playwright-core install chromium`). No API keys anywhere.
 
-No data is in git. `data.yml` builds the real data monthly and publishes it as the asset of the release tagged `data`; `pages.yml` deploys the site with that asset and then checks the live page. Synthetic data shows a badge and is refused by the deploy.
+No data is in git. `data.yml` builds the real data monthly and publishes it as the asset of the release tagged `data`; `pages.yml` deploys the site with that asset on a push to `main`, a manual run, or when `data.yml` finishes, and then checks the live page. Synthetic data shows a badge and is refused by the deploy.
 
 ## Measured
 
-All figures are from `uv run hydro3d build --out ../web/public/data` on 2026-12-14 (4 cores, inputs cached, Overture release `2026-11-18.0`): 46.0 s wall, peak RSS 1.63 GB. A second build wrote the seven data files byte for byte the same (`cmp`).
+All figures are from `uv run hydro3d build --out ../web/public/data` on 2026-12-14 (4 cores, inputs cached, Overture release `2026-11-18.0`), after the datum-shift fix to the DEM warp: 46.7 s wall, peak RSS 1.63 GB. The build before it, with the DEM warped afresh, took 56.8 s and wrote the same seven data files byte for byte (`sha256sum`).
 
 | | |
 | --- | --- |
 | Grid | EPSG:2039, 50 m cells, 9,776 x 5,054 (49.4 M cells; 48.2 M inside the domain) |
-| Segments | 51,720, with 632,940 vertices |
-| Named segments | 7,695 |
+| Segments | 51,734, with 633,190 vertices |
+| Named segments | 7,729 |
 | Localities | 1,770 (8 cities, 177 towns, 1,585 villages) |
 | Lookup | 0.0025° cells over the domain |
 
@@ -36,24 +36,24 @@ All figures are from `uv run hydro3d build --out ../web/public/data` on 2026-12-
 | --- | --- |
 | `network.bin.gz` | 3.26 MB (budget 6) |
 | `lookup.bin.gz` | 3.07 MB (budget 6) |
-| `basins.geojson` | 0.34 MB |
+| `basins.geojson` | 0.32 MB |
 | `localities.json` | 0.15 MB |
 | `water.geojson`, `area.geojson`, `validation.json` | 0.04 MB |
-| All data | 6.86 MB (budget 20) |
+| All data | 6.85 MB (budget 20) |
 | `web/dist` without data | 2.0 MB; `main.js` 1,148 kB (319 kB gzip) |
 
 | Stage | Seconds |
 | --- | --- |
-| Outlets | 3.0 |
-| Fill, D8, upstream area | 20.7 |
-| Network | 0.9 |
-| Names | 4.0 |
-| Lookup | 1.1 |
+| Outlets | 2.7 |
+| Fill, D8, upstream area | 21.2 |
+| Network | 1.0 |
+| Names | 4.1 |
+| Lookup | 1.2 |
 | Write | 1.8 |
 | Basins and shares | 1.1 |
-| Validation | 11.1 |
+| Validation | 11.3 |
 
-The DEM mosaic and warp took 5.3 s on the first run and is cached after it.
+The DEM mosaic and warp took 5.5 s when not cached.
 
 ## Validation
 
@@ -63,18 +63,18 @@ The DEM mosaic and warp took 5.3 s on the first run and is cached after it.
 
 | Place | Reaches | Flow distance |
 | --- | --- | --- |
-| Tel Aviv | Mediterranean | 3.2 km |
+| Tel Aviv | Mediterranean | 3.3 km |
 | Haifa | Mediterranean | 4.4 km |
 | West Jerusalem | Mediterranean | 81.0 km |
 | Be'er Sheva | Mediterranean | 60.9 km |
 | Nazareth | Mediterranean | 49.1 km |
 | Jericho | Dead Sea | 19.3 km |
 | Tiberias | Dead Sea | 167.2 km |
-| Afula (35.33° E 32.61° N) | Dead Sea | 156.4 km |
+| Afula (35.33° E 32.61° N) | Dead Sea | 155.9 km |
 | Kiryat Shmona | Dead Sea | 219.4 km |
 | Arad | Dead Sea | 18.2 km |
 | Eilat | Red Sea | 1.4 km |
-| Nitzana | Mediterranean, through Sinai | 55.3 km |
+| Nitzana | Mediterranean, through Sinai | 55.4 km |
 
 Afula sits on the national divide: the checkpoint is on the Giv'at HaMoreh side, and the town centre drains to the Kishon and the Mediterranean.
 
@@ -82,10 +82,10 @@ Afula sits on the national divide: the checkpoint is on the Giv'at HaMoreh side,
 
 | | Length | Within 100 m | 150 m | 300 m |
 | --- | --- | --- | --- | --- |
-| Recall, OSM `river` | 792 km | 0.847 | 0.899 | 0.963 |
-| Recall, OSM named `stream` | 8,496 km | 0.866 | 0.886 | 0.920 |
-| Recall, both | 9,287 km | 0.864 | 0.887 | 0.923 |
-| Precision, derived streams of 10 km² or more | 8,430 km | 0.788 | 0.811 | 0.846 |
+| Recall, OSM `river` | 792 km | 0.847 | 0.899 | 0.962 |
+| Recall, OSM named `stream` | 8,496 km | 0.867 | 0.886 | 0.920 |
+| Recall, both | 9,287 km | 0.865 | 0.888 | 0.923 |
+| Precision, derived streams of 10 km² or more | 8,424 km | 0.789 | 0.811 | 0.846 |
 
 Recall is the share of OSM length near a derived stream; precision is the share of derived length near any OSM waterway. Names are assigned from the same OSM lines, so names are not part of this measure.
 
@@ -102,7 +102,7 @@ Recall is the share of OSM length near a derived stream; precision is the share 
 **Outside the build**, on the same day:
 
 - `npm run verify:data`: 16 of 16 contract checks pass on the real data with the TypeScript reader (15.8 s). Every lookup cell traces to an outlet whose destination matches the lookup.
-- `npm run verify:site -- http://127.0.0.1:4173/`: 87 of 87 checks pass in headless Chromium 158 (SwiftShader). Every data file matches its SHA-256 over HTTP. A click on each of the twelve places gives a card with the expected destination, in Hebrew, in English and on a 390 x 844 phone with reduced motion. No console error and no Content-Security-Policy violation.
+- `npm run verify:site -- http://127.0.0.1:4173/`: 97 of 97 checks pass in headless Chromium 158 (SwiftShader). Every data file matches its SHA-256 over HTTP. A click on each of the twelve places gives a card with the expected destination, in Hebrew, in English and on a 390 x 844 phone with reduced motion. No console error and no Content-Security-Policy violation.
 
 ## govmap layer 53
 

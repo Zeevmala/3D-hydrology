@@ -1,6 +1,7 @@
 """Segments from the D8 graph: known small cases, edge cases and the contract's invariants."""
 
 import numpy as np
+import shapely
 from conftest import make_grid, random_terrain
 from hypothesis import given
 from hypothesis import strategies as st
@@ -8,7 +9,7 @@ from hypothesis import strategies as st
 from hydro3d.config import DEST_MED
 from hydro3d.flow import Flow, compute_flow
 from hydro3d.formats import VERTEX_SCALE
-from hydro3d.grid import to_delivery_crs
+from hydro3d.grid import to_delivery_crs, to_grid_crs
 from hydro3d.network import build_network, min_stream_cells
 from hydro3d.validate import check_network
 
@@ -119,3 +120,20 @@ def test_network_invariants(seed: int, nrows: int, ncols: int, cells: int, simpl
     assert np.isin(chains.stream_cells[on_segment], chains.cells).all()
     counts = np.diff(network.vert_start.astype(np.int64))
     assert (chains.join_of[on_segment] < counts[chains.seg_of[on_segment]]).all()
+
+    # The drawn line stays within the simplification tolerance of the D8 chain, both ways (Hausdorff):
+    # exactly in EPSG:2039, and to within the 1e-5° quantisation step (about 1 m) as delivered.
+    if n:
+        x, y = grid.centres(chains.cells)
+        chain_lines = shapely.linestrings(
+            np.column_stack([x, y]),
+            indices=np.repeat(np.arange(n), chains.cell_start[1:] - chains.cell_start[:-1]),
+        )
+        per_segment = np.repeat(
+            np.arange(n), (network.vert_start[1:] - network.vert_start[:-1]).astype(np.int64)
+        )
+        simple_lines = shapely.linestrings(chains.vert_xy, indices=per_segment)
+        assert (shapely.hausdorff_distance(chain_lines, simple_lines) <= simplify_m + 1e-6).all()
+        back_x, back_y = to_grid_crs(network.verts[:, 0] / VERTEX_SCALE, network.verts[:, 1] / VERTEX_SCALE)
+        delivered = shapely.linestrings(np.column_stack([back_x, back_y]), indices=per_segment)
+        assert (shapely.hausdorff_distance(chain_lines, delivered) <= simplify_m + 1.0).all()

@@ -15,10 +15,18 @@ function normalise(text: string): string {
     .trim();
 }
 
-/** The locality a query names: an exact match on either name, else the first name that starts with it, cities first. */
+/**
+ * The locality a query names: the name as written, else a match that ignores case, spacing, hyphens
+ * and apostrophes, else the first name that starts with the query, cities first. The literal match
+ * comes first because two localities can differ only by a geresh (בית דג'ן, בית דגן).
+ * Localities with the very same name are not told apart: the first in the file answers.
+ */
 export function findLocality(localities: readonly Locality[], query: string): Locality | undefined {
   const wanted = normalise(query);
   if (wanted === "") return undefined;
+  const written = query.trim();
+  const literal = localities.find((place) => place.he === written || place.en === written);
+  if (literal) return literal;
   const namesOf = (place: Locality): string[] => [place.he, place.en].filter((name): name is string => name !== null).map(normalise);
   const exact = localities.find((place) => namesOf(place).includes(wanted));
   if (exact) return exact;

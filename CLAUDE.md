@@ -8,10 +8,16 @@ A 3D web map of where rain goes in Israel and its neighbours. `pipeline/` (Pytho
 bash .factory/check.sh                                                # the gate: everything below
 cd pipeline && uv run ruff check . && uv run mypy && uv run pytest    # pipeline
 cd pipeline && uv run hydro3d fixture --out ../web/public/fixture     # synthetic data, offline
-cd pipeline && uv run hydro3d build --out ../web/public/data          # real data, needs the network
+cd pipeline && uv run hydro3d build --out ../web/public/data          # real data; needs the network unless .cache/ is filled
+cd pipeline && uv run pytest -q -m slow                               # checks on the output of a real build
 cd web && npm run check                                               # typecheck, colour lint, tests, build
 cd web && npm run dev                                                 # reads public/data, else public/fixture
+cd web && npm run verify:data                                         # contract checks on public/data; fails on synthetic data
+cd web && npm run build && npx vite preview --port 4173               # the site as deployed
+cd web && npm run verify:site -- http://127.0.0.1:4173/               # headless Chromium on a served site
 ```
+
+The gate is offline and reads only the fixture. `verify:data` and `verify:site` are outside it; `pages.yml` runs the gate with the real data present, then both.
 
 ## Invariants
 

@@ -72,8 +72,46 @@ export function parseDemUrl(url: string): { z: number; x: number; y: number } {
   return { z, x, y };
 }
 
+/**
+ * Whether to tell the reader that terrain is missing. It reports the state, not the first event:
+ * the warning is for a map with no terrain at all, and goes away when a tile arrives.
+ */
+export class TerrainStatus {
+  private loaded = false;
+  private warned = false;
+
+  /** A terrain tile failed: `warn` the first time while none has loaded. */
+  tileFailed(): "warn" | "none" {
+    if (this.loaded || this.warned) return "none";
+    this.warned = true;
+    return "warn";
+  }
+
+  /** A terrain tile loaded: `clear` when the warning is showing. */
+  tileLoaded(): "clear" | "none" {
+    const showing = this.warned && !this.loaded;
+    this.loaded = true;
+    return showing ? "clear" : "none";
+  }
+}
+
+/** Whether a map error is about terrain: it names a DEM source, or it is this module's tile loader speaking. */
+export function isTerrainError(sourceId: string | undefined, message: string, demSources: readonly string[]): boolean {
+  return (sourceId !== undefined && demSources.includes(sourceId)) || message.startsWith("terrain tile ");
+}
+
+async function fetchTile(z: number, x: number, y: number, signal: AbortSignal): Promise<Response> {
+  try {
+    return await fetch(`${TERRAIN_TILES}/${z}/${x}/${y}.png`, { signal });
+  } catch (error) {
+    // An aborted request is the map dropping a tile it no longer needs, not a failure.
+    if (signal.aborted) throw error;
+    throw new Error(`terrain tile ${z}/${x}/${y}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
 async function loadFlattenedTile(z: number, x: number, y: number, signal: AbortSignal): Promise<ImageBitmap> {
-  const response = await fetch(`${TERRAIN_TILES}/${z}/${x}/${y}.png`, { signal });
+  const response = await fetchTile(z, x, y, signal);
   if (!response.ok) throw new Error(`terrain tile ${z}/${x}/${y}: HTTP ${response.status}`);
   const bitmap = await createImageBitmap(await response.blob());
   const size = bitmap.width;

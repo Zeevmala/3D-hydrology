@@ -277,6 +277,33 @@ async function run(name, path, lang, options = {}) {
       await page.waitForFunction(() => window.__hydro.lastTrace !== null && !document.getElementById("card").hidden, null, { timeout: 30_000 });
       const title = await page.evaluate(() => document.getElementById("card-title").textContent);
       check(`${name}: search for ${query} traces it`, title.includes(query) && title.includes(REACH[lang][dest]), title);
+
+      // Escape in the search box belongs to the box: the card stays and focus does not move to the map.
+      await page.fill("#search-input", "abc");
+      await page.press("#search-input", "Escape");
+      const inBox = await page.evaluate(() => ({ cardHidden: document.getElementById("card").hidden, focus: document.activeElement?.id ?? "", traced: window.__hydro.lastTrace !== null }));
+      check(`${name}: Escape in the search box leaves the card open`, !inBox.cardHidden && inBox.focus === "search-input" && inBox.traced, JSON.stringify(inBox));
+      await page.evaluate(() => window.__hydro.map.getCanvas().focus());
+      await page.keyboard.press("Escape");
+      const onMap = await page.evaluate(() => ({ cardHidden: document.getElementById("card").hidden, traced: window.__hydro.lastTrace !== null }));
+      check(`${name}: Escape on the map closes the card`, onMap.cardHidden && !onMap.traced, JSON.stringify(onMap));
+
+      // A point the camera can reach but govmap cannot read as ITM: the card shows, without the link.
+      await page.evaluate(() => window.__hydro.map.jumpTo({ center: [33.0, 31.5], zoom: 9, pitch: 0, bearing: 0 }));
+      await page.evaluate(() => window.__hydro.map.getCanvas().focus());
+      await page.keyboard.press("Enter");
+      const far = await page.evaluate(() => ({
+        cardHidden: document.getElementById("card").hidden,
+        status: window.__hydro.lastTrace?.result?.status ?? null,
+        linkHidden: document.getElementById("card-govmap").hidden,
+        href: document.getElementById("card-govmap").getAttribute("href"),
+      }));
+      check(`${name}: a point outside govmap's extent gets a card without the link`, !far.cardHidden && far.status === "nodata" && far.linkHidden && far.href === null, JSON.stringify(far));
+
+      const labels = await page.evaluate(() => ({ nav: document.querySelector("nav.hy-controls").getAttribute("aria-label"), map: window.__hydro.map.getCanvas().getAttribute("aria-label") }));
+      check(`${name}: the controls landmark has its own name`, Boolean(labels.nav) && labels.nav !== labels.map, labels.nav ?? "");
+      const status = await page.evaluate(() => ({ hidden: document.getElementById("status").hidden, text: document.getElementById("status").textContent }));
+      check(`${name}: no status message is left on a map whose terrain loaded`, status.hidden, status.text);
     }
 
     const csp = await page.evaluate(() => window.__csp);

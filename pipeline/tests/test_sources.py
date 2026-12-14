@@ -101,3 +101,36 @@ def test_warp_averages_onto_the_grid_and_leaves_uncovered_cells_empty() -> None:
 
     cell_lng, _ = to_delivery_crs(*grid.centres(cells))
     assert np.allclose(dem.ravel()[cells], cell_lng * 1000.0, atol=0.3)
+
+
+def test_warp_places_the_dem_where_the_grid_is_outside_the_israel_1993_area_of_use() -> None:
+    """The warp and `grid.py` must use one datum shift everywhere in the domain.
+
+    EPSG:2039's Helmert to WGS 84 has the area of use 34.17..35.69 E, 29.45..33.28 N. Outside it
+    GDAL's warper applied no shift and the DEM sat about 77 m off the grid. Here: rasters that hold
+    their own longitude and latitude, 1 unit = 1e-5° (about 1 m), around 36.3 E 33.0 N (Syria).
+    """
+    from hydro3d.grid import to_delivery_crs
+
+    pixel = 1.0 / 3600.0
+    west, north = 36.25, 33.05
+    lng = west + (np.arange(360) + 0.5) * pixel
+    lat = north - (np.arange(360) + 0.5) * pixel
+    transform = Affine(pixel, 0.0, west, 0.0, -pixel, north)
+    x, y = to_grid_crs(np.array([36.3]), np.array([33.0]))
+    grid = Grid(
+        float(np.floor(x[0] / 50.0) * 50.0) - 1500.0,
+        float(np.ceil(y[0] / 50.0) * 50.0) + 1500.0,
+        50.0,
+        60,
+        60,
+    )
+    cells = np.arange(grid.size)
+    cell_lng, cell_lat = to_delivery_crs(*grid.centres(cells))
+    lng_units = np.tile(((lng - 36.3) * 1e5).astype(np.float32), (360, 1))
+    lat_units = np.tile(((lat - 33.0) * 1e5).astype(np.float32)[:, None], (1, 360))
+    got_lng = warp_to_grid(lng_units, transform, grid, threads=1).ravel()
+    got_lat = warp_to_grid(lat_units, transform, grid, threads=1).ravel()
+    assert np.isfinite(got_lng).all() and np.isfinite(got_lat).all()
+    assert np.abs(got_lng - (cell_lng - 36.3) * 1e5).max() < 5.0
+    assert np.abs(got_lat - (cell_lat - 33.0) * 1e5).max() < 5.0

@@ -115,6 +115,33 @@ describe("loadDataset", () => {
     await expect(loadDataset(BASE, ["data/", "fixture/"], fakeFetch(`${BASE}data/`, files))).rejects.toThrowError(/schema is 3/);
   });
 
+  it("does not fall back when data/manifest.json fails with anything but 404", async () => {
+    const files = await datasetFiles(FIVE, FIVE_LOOKUP);
+    const fixture = fakeFetch(`${BASE}fixture/`, files);
+    const answering = (answer: () => Response, log: string[]): typeof fetch => async (input, init) => {
+      if (String(input) !== `${BASE}data/manifest.json`) return fixture(input, init);
+      log.push(String(input));
+      return answer();
+    };
+    const cases: [() => Response, RegExp][] = [
+      [() => new Response("boom", { status: 500, statusText: "Internal Server Error" }), /data\/manifest\.json.*500/],
+      [() => new Response("<!doctype html><title>app</title>", { status: 200, headers: { "content-type": "text/html" } }), /data\/manifest\.json.*not JSON/],
+    ];
+    for (const [answer, message] of cases) {
+      const log: string[] = [];
+      const seen: string[] = [];
+      const fetchFn: typeof fetch = async (input, init) => {
+        seen.push(String(input));
+        return answering(answer, log)(input, init);
+      };
+      await expect(loadDataset(BASE, ["data/", "fixture/"], fetchFn)).rejects.toThrowError(message);
+      expect(log).toEqual([`${BASE}data/manifest.json`]);
+      expect(seen).not.toContain(`${BASE}fixture/manifest.json`);
+    }
+    // The fixture behind it is sound: with data/ answering 404 it is read.
+    expect((await loadDataset(BASE, ["data/", "fixture/"], fixture)).dir).toBe("fixture/");
+  });
+
   it("treats an HTML answer for manifest.json as a missing file", async () => {
     const html: typeof fetch = async () => new Response("<!doctype html><title>app</title>", { status: 200, headers: { "content-type": "text/html" } });
     await expect(loadDataset(BASE, ["data/"], html)).rejects.toThrowError(/data\/manifest\.json.*not JSON/);

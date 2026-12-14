@@ -23,8 +23,33 @@ describe("trace on the five-segment network", () => {
       segments: [0, 2, 4],
       joinVertex: 1,
       coords: [[lng, lat], B, C, E, F, H, I],
-      via: [0, 2],
+      // Joined at the middle vertex of "Nahal Alef" (3.0 km): 1.5 km of it is below the join, too little to list.
+      via: [2],
     });
+  });
+
+  it("does not list a stream that is joined near its downstream end, however long the overland leg", () => {
+    // One named segment of 4.0 km and five vertices. The lookup says 2.0 km to the outlet.
+    const coords: [number, number][] = [
+      [35.0, 32.0],
+      [35.1, 32.0],
+      [35.2, 32.0],
+      [35.3, 32.0],
+      [35.4, 32.0],
+    ];
+    const one = decodeNetwork(
+      encodeNetwork({ names: [{ he: "נחל יעלים", en: "Nahal Yeelim" }], segments: [{ coords, next: -1, name: 0, upareaKm2: 40, lengthKm: 4.0, outletKm: 0, dest: 2, strahler: 1 }] }),
+    );
+    const at = (join: number, dist: number): unknown =>
+      trace(decodeLookup(encodeLookup({ width: 1, height: 1, lng0: 35.0, lat0: 32.1, cellDeg: 0.1, seg: [0], join: [join], dist: [dist], dest: [2] })), one, 35.05, 32.05);
+    // Joined at the second-to-last vertex: a quarter of the segment, 1.0 km, is below the join.
+    // The other kilometre of the 2.0 is the overland leg and is not "followed".
+    expect(at(3, 20)).toMatchObject({ status: "ok", joinVertex: 3, via: [] });
+    // Joined at the middle vertex: 2.0 km below the join, and the lookup distance allows it.
+    expect(at(2, 25)).toMatchObject({ status: "ok", joinVertex: 2, via: [0] });
+    // The lookup distance still bounds it: joined at the head but only 1.5 km from the outlet.
+    expect(at(0, 15)).toMatchObject({ status: "ok", joinVertex: 0, via: [] });
+    expect(at(0, 40)).toMatchObject({ status: "ok", joinVertex: 0, via: [0] });
   });
 
   it("lists a name only when it is followed for 2 km or more", () => {

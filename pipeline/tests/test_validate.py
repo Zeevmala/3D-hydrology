@@ -128,6 +128,34 @@ def test_trace_follows_next_to_the_outlet() -> None:
     assert trace(lookup(), network(), 35.05, 31.3) is None
 
 
+def test_trace_reads_the_east_and_south_cell_on_an_edge_like_the_web_app() -> None:
+    """A point on a cell edge belongs to the cell east and south of it (web/src/data/format.ts, lookupCell).
+
+    34.775 and 35.33 are multiples of 0.0025 above 34.0 whose quotient falls just short in floating
+    point (309.99999999999943, 531.9999999999993); a bare floor reads the cell to the west.
+    """
+    width, height = 600, 1000
+    cols = np.tile(np.arange(width, dtype=np.uint16), (height, 1))
+    rows = np.tile(np.arange(height, dtype=np.uint16)[:, None], (1, width))
+    look = Lookup(
+        34.0,
+        33.7,
+        0.0025,
+        np.full((height, width), -2, dtype=np.int32),
+        rows,
+        cols,
+        np.ones((height, width), dtype=np.uint8),
+    )
+    for lng, col in ((34.775, 310), (35.33, 532), (35.23, 492), (34.43, 172), (34.7762, 310)):
+        found = trace(look, network(), lng, 32.0)
+        assert found is not None and round(found.dist_km * 10) == col, lng
+    for lat, row in ((32.61, 436), (32.078, 648), (31.255, 978), (33.7, 0)):
+        found = trace(look, network(), 35.0012, lat)
+        assert found is not None and found.join == row, lat
+    assert trace(look, network(), 34.0 - 1e-6, 32.0) is None
+    assert trace(look, network(), 35.0, 33.7 + 1e-6) is None
+
+
 def test_known_destinations_report_hits_and_misses() -> None:
     points = [
         Checkpoint("a", "א", "A", 35.05, 31.55, DEST_MED, ""),

@@ -18,6 +18,11 @@ from hydro3d.grid import Grid
 from hydro3d.names import Waterways
 from hydro3d.network import Chains
 
+# A point on a cell edge belongs to the cell east and south of it. The same nudge as `lookupCell`
+# in web/src/data/format.ts, so validation reads the cell the web app reads: (34.775 - 34.0) / 0.0025
+# is 309.99999999999943 in floating point.
+EDGE_NUDGE = 1e-9
+
 
 def check_network(network: Network) -> list[str]:
     """Every way the network breaks the invariants of the data contract; empty when it holds."""
@@ -103,8 +108,8 @@ class Trace:
 
 def trace(lookup: Lookup, network: Network, lng: float, lat: float) -> Trace | None:
     """Follow a point through the lookup and along `next` to its outlet; None outside the lookup."""
-    col = int(np.floor((lng - lookup.lng0) / lookup.cell_deg))
-    row = int(np.floor((lookup.lat0 - lat) / lookup.cell_deg))
+    col = int(np.floor((lng - lookup.lng0) / lookup.cell_deg + EDGE_NUDGE))
+    row = int(np.floor((lookup.lat0 - lat) / lookup.cell_deg + EDGE_NUDGE))
     if not (0 <= row < lookup.height and 0 <= col < lookup.width):
         return None
     seg = int(lookup.seg[row, col])

@@ -26,7 +26,7 @@ from hydro3d.config import (
     KIND_OUTSIDE,
     KIND_SEA,
 )
-from hydro3d.grid import Grid, to_delivery_crs
+from hydro3d.grid import Grid, to_delivery_crs, to_grid_crs
 
 # Cardinal neighbours first, so ties and flats prefer straight steps.
 _DR = np.array([-1, 0, 0, 1, -1, -1, 1, 1], dtype=np.int64)
@@ -273,16 +273,21 @@ def pit_destinations(
     grid: Grid,
     egypt: BaseGeometry | None,
     red_max_lat: float,
+    south_lat: float | None = None,
 ) -> NDArray[np.uint8]:
     """Destination code of each outlet cell.
 
     An outlet beside the Dead Sea is `dead`. Beside the sea it is `med` north of `red_max_lat` and
-    `red` south of it. Otherwise it is on the edge of the domain: `sinai` when its centre lies in
-    `egypt` (a polygon in EPSG:2039), `other` elsewhere.
+    `red` south of it. Otherwise it is on the edge of the domain. Inside `egypt` (a polygon in
+    EPSG:2039) it is `red` on the south edge, where Wadi Watir leaves for the Gulf of Aqaba, and
+    `sinai` on any other edge, where Wadi El-Arish leaves for the Mediterranean. Elsewhere it is
+    `other`. The south edge is the parallel `south_lat`: an outlet is on it when its centre is
+    within two cells of that parallel, measured in EPSG:2039 at the outlet's longitude. With no
+    `south_lat` every Egypt edge outlet is `sinai`.
     """
     near = _neighbour_kinds(pits, kind, _DR, _DC)
     x, y = grid.centres(pits)
-    _, lat = to_delivery_crs(x, y)
+    lng, lat = to_delivery_crs(x, y)
     dest = np.full(pits.size, DEST_OTHER, dtype=np.uint8)
     edge = ~near[:, KIND_DEAD] & ~near[:, KIND_SEA]
     if not near[edge, KIND_OUTSIDE].all():
@@ -292,6 +297,9 @@ def pit_destinations(
         in_egypt = np.zeros(pits.size, dtype=np.bool_)
         in_egypt[edge] = shapely.contains_xy(egypt, x[edge], y[edge])
         dest[in_egypt] = DEST_SINAI
+        if south_lat is not None:
+            _, south_y = to_grid_crs(lng, np.full(pits.size, south_lat))
+            dest[in_egypt & (y - south_y < 2.0 * grid.cell_m)] = DEST_RED
     sea = near[:, KIND_SEA] & ~near[:, KIND_DEAD]
     dest[sea & (lat >= red_max_lat)] = DEST_MED
     dest[sea & (lat < red_max_lat)] = DEST_RED
@@ -305,15 +313,19 @@ def compute_flow(
     grid: Grid,
     egypt: BaseGeometry | None,
     red_max_lat: float,
+    south_lat: float | None = None,
 ) -> Flow:
-    """Route flow over the grid. `dem` is filled in place; `egypt` is in EPSG:2039."""
+    """Route flow over the grid. `dem` is filled in place; `egypt` is in EPSG:2039.
+
+    `south_lat` is the domain's south bound (EPSG:4326), for `pit_destinations`.
+    """
     if dem.shape != grid.shape:
         raise FlowError(f"dem shape {dem.shape} is not the grid shape {grid.shape}")
     ds, order, filled_cells, max_fill = route(dem, kind)
     pits = _pits(ds, order)
     acc = _accumulate(ds, order)
     dest = np.zeros(grid.size, dtype=np.uint8)
-    dest[pits] = pit_destinations(pits, kind, grid, egypt, red_max_lat)
+    dest[pits] = pit_destinations(pits, kind, grid, egypt, red_max_lat, south_lat)
     _propagate_dest(ds, order, dest)
     dist = _distance(ds, order, grid.ncols, grid.cell_m)
     return Flow(grid, ds, order, pits, acc, dest, dist, filled_cells, max_fill)

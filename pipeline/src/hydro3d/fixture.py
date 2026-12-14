@@ -115,7 +115,12 @@ def _main_stems(
     """
     outlets = build_outlets(dem, grid, geoms_to_grid_crs([ocean]), geoms_to_grid_crs(water), FIXTURE_CONFIG)
     flow = compute_flow(
-        dem.copy(), outlets.kind, grid, geoms_to_grid_crs([egypt])[0], FIXTURE_CONFIG.red_max_lat
+        dem.copy(),
+        outlets.kind,
+        grid,
+        geoms_to_grid_crs([egypt])[0],
+        FIXTURE_CONFIG.red_max_lat,
+        south_lat=FIXTURE_CONFIG.domain[1],
     )
     network, _ = build_network(flow, FIXTURE_CONFIG.stream_km2, FIXTURE_CONFIG.simplify_m)
     feeders: dict[int, list[int]] = {}

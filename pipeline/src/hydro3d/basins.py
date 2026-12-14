@@ -87,17 +87,17 @@ def _collection(items: Sequence[Feature]) -> dict[str, object]:
     return {"type": "FeatureCollection", "features": list(items)}
 
 
-def basin_features(
-    full: NDArray[np.uint8], kind: NDArray[np.uint8], grid: Grid, simplify_m: float
-) -> dict[str, object]:
-    """`basins.geojson`: one MultiPolygon per destination, sea excluded, in EPSG:4326.
+def basin_features(full: NDArray[np.uint8], grid: Grid, simplify_m: float) -> dict[str, object]:
+    """`basins.geojson`: one MultiPolygon per destination, sea and Dead Sea included, in EPSG:4326.
+
+    `full` is the destination raster with its water cells, the one the shares are counted on, so
+    the drawn basins and the shares cover the same cells.
 
     The polygons are simplified together as a coverage in EPSG:2039, so a divide stays one line
     shared by the two basins it separates. Parts smaller than (2 x simplify_m)² are dropped.
     """
-    land = np.where(kind == KIND_SEA, 0, full).astype(np.uint8)
     parts: dict[int, list[BaseGeometry]] = {code: [] for code in DESTINATIONS}
-    for shape, value in features.shapes(land, mask=land > 0, connectivity=4, transform=grid.transform):
+    for shape, value in features.shapes(full, mask=full > 0, connectivity=4, transform=grid.transform):
         polygon = shapely.geometry.shape(shape)
         if polygon.area >= (2.0 * simplify_m) ** 2:
             parts[int(value)].append(polygon)

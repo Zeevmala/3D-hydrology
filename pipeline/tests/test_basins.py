@@ -59,7 +59,7 @@ def test_basins_are_one_multipolygon_per_destination_sharing_the_divide() -> Non
     dest[0:3, 55:60] = DEST_OTHER
     dest[20, 10] = DEST_DEAD  # a speck, below the size that is kept
     full = destination_raster(dest.ravel(), kind, grid, 30.5)
-    collection = basin_features(full, kind, grid, 100.0)
+    collection = basin_features(full, grid, 100.0)
     features = collection["features"]
     assert isinstance(features, list)
     assert [f["properties"]["dest"] for f in features] == [DEST_MED, DEST_DEAD, DEST_OTHER]
@@ -69,7 +69,12 @@ def test_basins_are_one_multipolygon_per_destination_sharing_the_divide() -> Non
     assert len(shapes[1].geoms) == 1
     # In EPSG:2039 the areas are those of the cells, and the two basins meet without overlap.
     back = [shapely.transform(s, lambda c: np.column_stack(to_grid_crs(c[:, 0], c[:, 1]))) for s in shapes]
-    assert abs(back[0].area - (40 * 25 - 1) * 1e4) / back[0].area < 0.01
+    # `med` holds its 5 sea columns and `dead` its Dead Sea block (DECISIONS 2026-12-14, "Sea and Dead Sea").
+    assert abs(back[0].area - (40 * 30 - 1) * 1e4) / back[0].area < 0.01
+    sea_x, sea_y = grid.centres(np.array([20 * NCOLS + 2]))
+    assert back[0].contains(shapely.Point(float(sea_x[0]), float(sea_y[0])))
+    dead_x, dead_y = grid.centres(np.array([20 * NCOLS + 47]))
+    assert back[1].contains(shapely.Point(float(dead_x[0]), float(dead_y[0])))
     assert abs(back[1].area - (40 * 30 - 15) * 1e4) / back[1].area < 0.01
     assert back[0].intersection(back[1]).area < 50.0
     assert back[0].intersection(back[1]).length > 3900.0

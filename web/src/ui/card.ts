@@ -101,7 +101,17 @@ export function showCard(content: CardContent): void {
     }
   }
 
-  link.href = govmapUrl(lng, lat);
+  // govmap reads `c=` as ITM only inside its own extent. The camera can leave that extent (sea,
+  // Sinai, Jordan), and a point there still gets its card, without the link.
+  let href: string | null = null;
+  try {
+    href = govmapUrl(lng, lat);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+  }
+  link.hidden = href === null;
+  if (href === null) link.removeAttribute("href");
+  else link.href = href;
   card.hidden = false;
 }
 

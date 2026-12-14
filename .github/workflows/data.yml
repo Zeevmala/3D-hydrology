@@ -24,18 +24,20 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@v5
-      - uses: actions/setup-node@v4
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          version: "0.11.32"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
       # DEM tiles, the Natural Earth file and the Overture extract of one release. Overture extracts
       # are stored per release, so a new release is fetched even when this key hits.
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: pipeline/.cache
           key: hydro3d-cache-${{ hashFiles('pipeline/uv.lock', 'pipeline/src/hydro3d/config.py') }}
@@ -70,7 +72,7 @@ jobs:
           ' | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Pack
         run: tar -czf "$ASSET" -C web/public data
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: hydro3d-data
           path: ${{ env.ASSET }}
@@ -83,11 +85,12 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write # create the "data" release and replace its asset
+      actions: write # start pages.yml
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: hydro3d-data
       - name: Replace the asset of the "data" release
@@ -99,3 +102,5 @@ jobs:
             gh release create data --title "Data" --notes "$notes" --target "$GITHUB_SHA"
           fi
           gh release upload data "$ASSET" --clobber
+      - name: Deploy the new data
+        run: gh workflow run pages.yml --ref main

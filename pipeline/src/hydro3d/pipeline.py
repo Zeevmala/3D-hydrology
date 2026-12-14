@@ -141,7 +141,9 @@ def run(inputs: Inputs, config: Config, out_dir: Path, generated_at: str) -> dic
         failures += check_kinds(outlets.kind, grid, inputs.point_checks)
 
     with stage("flow", timings):
-        flow = compute_flow(inputs.dem, outlets.kind, grid, egypt, config.red_max_lat)
+        flow = compute_flow(
+            inputs.dem, outlets.kind, grid, egypt, config.red_max_lat, south_lat=config.domain[1]
+        )
         del inputs.dem
         log.info(
             "flow: %d outlets, %d cells filled, deepest fill %.1f m, largest upstream area %.0f km²",
@@ -177,9 +179,7 @@ def run(inputs: Inputs, config: Config, out_dir: Path, generated_at: str) -> dic
     with stage("basins and shares", timings):
         full = destination_raster(flow.dest, outlets.kind, grid, config.red_max_lat)
         shares = compute_shares(full, grid, area)
-        _write_json(
-            out_dir / "basins.geojson", basin_features(full, outlets.kind, grid, config.geo_simplify_m)
-        )
+        _write_json(out_dir / "basins.geojson", basin_features(full, grid, config.geo_simplify_m))
         del full
         _write_json(
             out_dir / "water.geojson",

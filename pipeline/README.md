@@ -17,7 +17,7 @@ uv run pytest -q -m slow                             # checks on the output of a
 | Module | Job |
 | --- | --- |
 | `sources.py` | Downloads with sha256 and cache; Overture extracts through DuckDB; Natural Earth at a pinned commit |
-| `dem.py` | Mosaic of the tiles, one warp to the grid (average) |
+| `dem.py` | Mosaic of the tiles, one warp to the grid (average), with the datum shift of `grid.py` named in the target CRS |
 | `outlets.py` | Sea, Dead Sea, outside, land; grown over the DEM's own water surface |
 | `flow.py` | Priority-flood fill, D8, upstream area, destinations, flow distance |
 | `network.py` | Segments from the D8 graph, Strahler order, simplified and quantised geometry |
@@ -29,6 +29,7 @@ uv run pytest -q -m slow                             # checks on the output of a
 | `validate.py` | Contract checks and the three parts of validation |
 | `fixture.py` | Synthetic inputs for the same `pipeline.run` |
 | `grid.py`, `geometry.py` | The grid and the CRS boundary; geometry cleaning and rasterisation |
+| `pipeline.py`, `_jit.py` | The stages in order, for `build` and `fixture` alike; a typed wrapper around `numba.njit` |
 
 ## validation.json
 
@@ -45,4 +46,4 @@ failures            messages; empty when the build passed
 
 ## Measured (2026-12-14, 4 cores, Overture 2026-11-18.0)
 
-50 m cells, grid 9776 x 5054. Build with tiles cached: 50 s, peak RSS 1.9 GB. 51,720 segments, 632,940 vertices, 7,695 named segments. `network.bin.gz` 3.26 MB, `lookup.bin.gz` 3.07 MB, all files 6.9 MB.
+50 m cells, grid 9776 x 5054. Build with inputs cached: 46.7 s, peak RSS 1.63 GB; 56.8 s and 1.94 GB when the DEM is warped afresh. 51,734 segments, 633,190 vertices, 7,729 named segments. `network.bin.gz` 3.26 MB, `lookup.bin.gz` 3.07 MB, all files 6.85 MB.
