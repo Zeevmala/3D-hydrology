@@ -1,0 +1,20 @@
+.venv/
+__pycache__/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+node_modules/
+dist/
+.env
+.factory-run/
+
+# Pipeline inputs and outputs are never committed (docs/designs/3d-hydrology.md, Delivery).
+.cache/
+data/
+web/public/data/
+web/public/fixture/
+*.tif
+*.parquet
+*.bin
+*.bin.gz
