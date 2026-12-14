@@ -78,7 +78,7 @@ For a person first (an unattended run may not edit `.github/`, and three items n
 
 1. **Commit `web/src/data/`** (`format.ts`, `load.ts`, `trace.ts`) with the review fixes, by explicit path. Then run the gate in a fresh clone and record it here.
 2. **Workflows have never run on GitHub.** Applied on 2026-12-14 but untested there: `data.yml` starts `pages.yml`; `pages.yml` sets `HYDRO3D_SITE_BASE` from `configure-pages`; every action is pinned to a commit (tags checked with `git ls-remote`) and uv to 0.11.32.
-3. **Design approval.** `docs/designs/SITEMAP.md` records no approval. The design text was brought in line with the code on 2026-12-14, including three rule changes made with the review fixes (south Sinai is `red`, the via rule, the CSP). The owner approves or sends back.
+3. (done) The owner approved the design on 2026-12-14; recorded in `docs/designs/SITEMAP.md`.
 4. (done) Debugging dumps in `pipeline/` deleted.
 5. **M3 deploy.** Run `data.yml` once to create the `data` release, enable Pages with the Actions source, merge to `main`, and read the `verify-live` job. Then add `og:url` and `og:image`.
 6. **M4 govmap comparison.** Ask the Survey of Israel for consent or a token. Until then the card links to layer 53 for a check by eye; the link itself has not been opened from the build machine.

@@ -5,4 +5,4 @@ Unattended runs read this file to find the design a ticket refers to.
 
 | Document | Covers | Status |
 | --- | --- | --- |
-| [3d-hydrology.md](3d-hydrology.md) | The whole of v1: hydrology pipeline, data contract, validation, 3D web map, delivery. | Built 2026-12-14; awaiting owner review. No owner approval of the design is recorded yet; the owner adds "Approved YYYY-MM-DD" here on sign-off. |
+| [3d-hydrology.md](3d-hydrology.md) | The whole of v1: hydrology pipeline, data contract, validation, 3D web map, delivery. | Approved 2026-12-14 by the owner. Built 2026-12-14. |
