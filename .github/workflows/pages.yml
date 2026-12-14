@@ -1,0 +1,133 @@
+name: pages
+
+# Deploys the site with the real data from the "data" release (data.yml), then checks the live site.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  ASSET: hydro3d-data.tar.gz
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Download the data release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if ! gh release download data --pattern "$ASSET" --dir "$RUNNER_TEMP"; then
+            echo "::error::The release tagged \"data\" has no asset $ASSET. Run the data workflow first: gh workflow run data.yml"
+            exit 1
+          fi
+          # The archive holds data/ and nothing else.
+          if tar -tzf "$RUNNER_TEMP/$ASSET" | grep -Ev '^data/[A-Za-z0-9._-]*$'; then
+            echo "::error::$ASSET holds paths outside data/"
+            exit 1
+          fi
+          tar -xzf "$RUNNER_TEMP/$ASSET" -C web/public --no-same-owner
+      - name: Refuse synthetic data
+        run: |
+          node -e '
+            const manifest = JSON.parse(require("fs").readFileSync("web/public/data/manifest.json", "utf8"));
+            if (manifest.synthetic !== false) {
+              console.log("::error::manifest.synthetic is " + manifest.synthetic + ". Synthetic data is never deployed.");
+              process.exit(1);
+            }
+            console.log("data generated " + manifest.generated_at);
+          '
+      - name: Install pipeline dependencies
+        run: uv sync --frozen
+        working-directory: pipeline
+      - name: Install web dependencies
+        run: npm ci
+        working-directory: web
+      # The same gate as ci.yml. Its last step is the build that is deployed: web/dist, with data/.
+      - name: Gate
+        run: bash .factory/check.sh
+      - name: Check the data against the contract
+        run: npm run verify:data
+        working-directory: web
+      - name: Check what is about to be served
+        run: |
+          test -f web/dist/data/manifest.json || { echo "::error::web/dist has no data/manifest.json"; exit 1; }
+          test ! -e web/dist/fixture || { echo "::error::web/dist holds the synthetic fixture"; exit 1; }
+          cmp web/public/data/manifest.json web/dist/data/manifest.json
+          du -sh web/dist
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  # The live site, as a reader gets it: every data file against its SHA-256 over HTTP, then the
+  # twelve known places traced in a headless browser in Hebrew, in English and on a phone.
+  verify-live:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - name: Install headless Chromium
+        working-directory: web
+        run: |
+          npx playwright-core install --with-deps --no-shell chromium
+          path="$(node -p "require('playwright-core').chromium.executablePath()")"
+          test -x "$path"
+          echo "VERIFY_CHROMIUM_PATH=$path" >> "$GITHUB_ENV"
+      - name: Verify the live site
+        working-directory: web
+        env:
+          PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+        run: |
+          for attempt in 1 2 3; do
+            if npm run verify:site -- "$PAGE_URL"; then exit 0; fi
+            echo "::warning::verify:site attempt $attempt failed; retrying after the CDN settles"
+            sleep 30
+          done
+          echo "::error::The live site failed verification"
+          exit 1

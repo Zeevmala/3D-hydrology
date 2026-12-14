@@ -1,0 +1,507 @@
+/*
+ * App layout. Every colour, size and radius is a Cartowolf token; component looks come from
+ * design/bundle.css (cw-*). Classes here (hy-*) place things and fill the gaps.
+ * Logical properties throughout, so the layout mirrors between Hebrew and English.
+ */
+
+:root {
+  --hy-edge: var(--cw-space-3);
+  --hy-credits-block: 28px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  block-size: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: var(--cw-map-muted-land);
+  color: var(--cw-text);
+  font-family: var(--cw-font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.hy-visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:is(a, button, input, [tabindex]):focus-visible,
+.maplibregl-canvas:focus-visible {
+  outline: var(--cw-stroke-casing) solid var(--cw-focus);
+  outline-offset: var(--cw-stroke-casing);
+}
+
+.maplibregl-canvas:focus-visible {
+  outline-offset: calc(-2 * var(--cw-stroke-casing));
+}
+
+/* ---------------------------------------------------------------- map */
+
+.hy-map {
+  position: fixed;
+  inset: 0;
+  z-index: var(--cw-z-map);
+  background: var(--cw-map-muted-land);
+}
+
+/* ---------------------------------------------------------------- top bar */
+
+.hy-top {
+  position: fixed;
+  inset-block-start: var(--hy-edge);
+  inset-inline-start: var(--hy-edge);
+  z-index: var(--cw-z-overlay);
+  display: grid;
+  gap: var(--cw-space-2);
+  inline-size: min(360px, calc(100vw - 2 * var(--hy-edge) - var(--cw-size-target) - var(--cw-space-2)));
+}
+
+.hy-panel {
+  border: var(--cw-stroke-hairline) solid var(--cw-border);
+  border-radius: var(--cw-radius-md);
+  background: var(--cw-overlay);
+  box-shadow: var(--cw-shadow-1);
+  backdrop-filter: blur(8px);
+}
+
+.hy-brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cw-space-2);
+  padding-block: var(--cw-space-2);
+  padding-inline: var(--cw-space-3);
+}
+
+.hy-brand__title {
+  margin: 0;
+}
+
+.hy-search {
+  display: flex;
+  gap: var(--cw-space-2);
+  padding: var(--cw-space-2);
+}
+
+.hy-input {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: var(--cw-size-control);
+  padding-block: 0;
+  padding-inline: var(--cw-space-3);
+  border: var(--cw-stroke-hairline) solid var(--cw-border-strong);
+  border-radius: var(--cw-radius-md);
+  background: var(--cw-surface-1);
+  color: var(--cw-text);
+  font: inherit;
+}
+
+.hy-input::placeholder {
+  color: var(--cw-text-muted);
+}
+
+.hy-status {
+  margin: 0;
+  padding-block: var(--cw-space-2);
+  padding-inline: var(--cw-space-3);
+  border: var(--cw-stroke-hairline) solid var(--cw-border);
+  border-radius: var(--cw-radius-md);
+  background: var(--cw-overlay);
+  color: var(--cw-text);
+}
+
+/* ---------------------------------------------------------------- controls */
+
+.hy-controls {
+  position: fixed;
+  inset-block-start: var(--hy-edge);
+  inset-inline-end: var(--hy-edge);
+  z-index: var(--cw-z-overlay);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--cw-space-2);
+}
+
+.hy-lang {
+  padding-inline: var(--cw-space-3);
+  background: var(--cw-overlay);
+  text-decoration: none;
+  backdrop-filter: blur(8px);
+}
+
+@media not ((hover: hover) and (pointer: fine)) {
+  .hy-zoom {
+    display: none;
+  }
+}
+
+.hy-icon-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: var(--cw-size-control);
+  block-size: var(--cw-size-control);
+  padding: 0;
+  border: 0;
+  border-radius: var(--cw-radius-md);
+  background: transparent;
+  color: var(--cw-text);
+  cursor: pointer;
+}
+
+.hy-icon-button:hover {
+  background: var(--cw-surface-2);
+}
+
+.hy-icon-button svg {
+  inline-size: var(--cw-size-icon);
+  block-size: var(--cw-size-icon);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hy-link-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--cw-accent-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------------- legend */
+
+.hy-legend {
+  position: fixed;
+  inset-block-end: calc(var(--hy-credits-block) + var(--hy-edge));
+  inset-inline-start: var(--hy-edge);
+  inline-size: 288px;
+  max-block-size: calc(100dvh - 190px);
+  overflow-y: auto;
+}
+
+/* Hebrew has no capitals: its group headings are set as labels, not as overlines. */
+:lang(he) .cw-legend__title {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.hy-legend h3 {
+  margin-block-start: var(--cw-space-2);
+}
+
+.hy-share {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  column-gap: var(--cw-space-2);
+  row-gap: 2px;
+}
+
+.hy-share__bar {
+  grid-column: 1 / -1;
+  block-size: 6px;
+  overflow: hidden;
+  border-radius: var(--cw-radius-sm);
+  background: var(--cw-surface-2);
+}
+
+.hy-share__bar > span {
+  display: block;
+  block-size: 100%;
+  background: var(--cw-swatch);
+}
+
+.hy-legend__note {
+  margin: 0;
+  color: var(--cw-text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.hy-widths {
+  grid-auto-flow: column;
+  justify-content: start;
+  gap: var(--cw-space-3);
+}
+
+.hy-width {
+  inline-size: 28px;
+  min-block-size: 1px;
+  border-radius: var(--cw-radius-pill);
+  background: var(--cw-text);
+}
+
+.hy-slider {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--cw-space-1) var(--cw-space-2);
+  padding-block-start: var(--cw-space-2);
+  border-block-start: var(--cw-stroke-hairline) solid var(--cw-border);
+}
+
+.hy-slider input {
+  grid-column: 1 / -1;
+  inline-size: 100%;
+  min-block-size: 24px;
+  margin: 0;
+  accent-color: var(--cw-accent);
+}
+
+/* ---------------------------------------------------------------- card */
+
+.hy-card {
+  position: fixed;
+  inset-block-end: calc(var(--hy-credits-block) + var(--hy-edge));
+  inset-inline-end: var(--hy-edge);
+  z-index: var(--cw-z-sheet);
+  inline-size: 340px;
+  max-block-size: calc(100dvh - 220px);
+  overflow-y: auto;
+}
+
+.hy-card__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--cw-space-2);
+}
+
+.hy-card__head > .cw-legend__swatch {
+  margin-block-start: 8px;
+}
+
+.hy-card__head > :is(h2, .cw-place-card__title) {
+  flex: 1;
+  margin: 0;
+}
+
+.hy-card__via {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--cw-space-1);
+}
+
+.hy-card__via dd {
+  color: var(--cw-text);
+  font-family: var(--cw-font-sans);
+  font-size: 15px;
+}
+
+.hy-card__note {
+  margin: 0;
+  color: var(--cw-text-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.hy-card .cw-button {
+  min-block-size: var(--cw-size-control);
+  padding-block: var(--cw-space-2);
+  line-height: 1.3;
+  text-align: start;
+  text-decoration: none;
+}
+
+/* ---------------------------------------------------------------- error, credits, about */
+
+.hy-error {
+  position: fixed;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  z-index: var(--cw-z-modal);
+  inline-size: min(480px, calc(100vw - 2 * var(--hy-edge)));
+  padding: var(--cw-space-4);
+  border: var(--cw-stroke-hairline) solid var(--cw-danger);
+  border-radius: var(--cw-radius-lg);
+  background: var(--cw-surface-1);
+  box-shadow: var(--cw-shadow-3);
+  translate: -50% -50%;
+}
+
+[dir="rtl"] .hy-error {
+  translate: 50% -50%;
+}
+
+.hy-error :is(h2, p) {
+  margin-block: 0 var(--cw-space-2);
+}
+
+.hy-error .cw-data {
+  overflow-wrap: anywhere;
+  color: var(--cw-danger-text);
+}
+
+.hy-credits {
+  position: fixed;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  z-index: var(--cw-z-overlay);
+  display: flex;
+  align-items: center;
+  gap: var(--cw-space-2);
+  max-inline-size: 100vw;
+  min-block-size: var(--hy-credits-block);
+  padding-inline: var(--cw-space-2);
+  border-start-start-radius: var(--cw-radius-md);
+  background: var(--cw-overlay);
+  color: var(--cw-text);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.hy-credits__line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hy-credits .hy-link-button {
+  flex: none;
+  min-block-size: var(--hy-credits-block);
+}
+
+.hy-about {
+  inline-size: min(560px, calc(100vw - 2 * var(--hy-edge)));
+  max-block-size: calc(100dvh - 2 * var(--hy-edge));
+  padding: var(--cw-space-4);
+  border: var(--cw-stroke-hairline) solid var(--cw-border);
+  border-radius: var(--cw-radius-lg);
+  background: var(--cw-surface-1);
+  box-shadow: var(--cw-shadow-3);
+  color: var(--cw-text);
+}
+
+.hy-about::backdrop {
+  background: var(--cw-surface-0);
+  opacity: var(--cw-opacity-scrim);
+}
+
+.hy-about h3 {
+  margin-block: var(--cw-space-4) var(--cw-space-1);
+}
+
+.hy-about__list {
+  display: grid;
+  gap: var(--cw-space-2);
+  margin: 0;
+  padding-inline-start: var(--cw-space-4);
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.hy-about a {
+  color: var(--cw-accent-text);
+}
+
+.hy-noscript {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  background: var(--cw-surface-0);
+}
+
+/* ---------------------------------------------------------------- touch and phone */
+
+@media (pointer: coarse) {
+  .hy-icon-button,
+  .hy-input {
+    min-inline-size: var(--cw-size-target);
+    min-block-size: var(--cw-size-target);
+  }
+
+  .hy-icon-button {
+    inline-size: var(--cw-size-target);
+    block-size: var(--cw-size-target);
+  }
+
+  .hy-credits,
+  .hy-credits .hy-link-button {
+    min-block-size: var(--cw-size-target);
+  }
+
+  .hy-slider input {
+    min-block-size: var(--cw-size-target);
+  }
+
+  :root {
+    --hy-credits-block: var(--cw-size-target);
+  }
+}
+
+@media (max-width: 640px) {
+  :root {
+    --hy-edge: var(--cw-space-2);
+  }
+
+  .hy-top {
+    inline-size: calc(100vw - 2 * var(--hy-edge));
+  }
+
+  /* The controls sit under the title and search box, which take the full width. */
+  .hy-controls {
+    inset-block-start: calc(var(--hy-edge) + var(--hy-top-block, 210px) + var(--cw-space-2));
+  }
+
+  .hy-legend {
+    inset-inline: var(--hy-edge);
+    inline-size: auto;
+    max-block-size: 46dvh;
+  }
+
+  /* The card becomes a sheet at the bottom edge, above the credits. */
+  .hy-card {
+    inset-inline: 0;
+    inset-block-end: var(--hy-credits-block);
+    inline-size: 100%;
+    max-block-size: 52dvh;
+    border-inline: 0;
+    border-block-end: 0;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+    box-shadow: var(--cw-shadow-3);
+  }
+
+  .hy-credits {
+    inset-inline: 0;
+    border-start-start-radius: 0;
+    justify-content: space-between;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

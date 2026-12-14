@@ -1,0 +1,38 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install pipeline dependencies
+        run: uv sync --frozen
+        working-directory: pipeline
+      - name: Install web dependencies
+        run: npm ci
+        working-directory: web
+      # The gate writes the synthetic fixture with the Python writer; the web contract test reads it.
+      # CI is set here, so a missing fixture fails that test and does not skip it.
+      - name: Gate
+        run: bash .factory/check.sh

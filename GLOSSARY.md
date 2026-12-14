@@ -20,5 +20,5 @@ Names used in code, data and prose. Use these terms; do not invent synonyms.
 | basin | All cells with the same destination. |
 | divide | The boundary between two basins. |
 | shares | The fraction of the shares area that drains to each destination. |
-| shares area | The Natural Earth polygons for Israel and Palestine, without the Golan. |
+| shares area | The union of the Natural Earth 10 m polygons for Israel and Palestine (West Bank and Gaza). Natural Earth draws the Golan inside Israel, so it is included. |
 | fixture | The small synthetic dataset written by `hydro3d fixture`. Never deployed. |

@@ -1,0 +1,33 @@
+@import "./design/fonts.css";
+@import "./design/tokens.css";
+
+body {
+  margin: 0;
+  min-block-size: 100dvh;
+  display: grid;
+  place-items: center;
+  background: var(--cw-surface-0);
+  color: var(--cw-text);
+  font-family: var(--cw-font-sans);
+}
+
+main {
+  padding: var(--cw-space-5);
+  text-align: center;
+}
+
+h1 {
+  margin-block: var(--cw-space-5) var(--cw-space-2);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+a {
+  color: var(--cw-accent-text);
+}
+
+a:focus-visible {
+  outline: var(--cw-stroke-casing) solid var(--cw-focus);
+  outline-offset: var(--cw-stroke-casing);
+}

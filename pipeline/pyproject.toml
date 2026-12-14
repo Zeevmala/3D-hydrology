@@ -1,0 +1,60 @@
+[project]
+name = "hydro3d"
+version = "0.1.0"
+description = "Stream network, destinations and point lookup for Israel and its neighbours, from the Copernicus DEM."
+requires-python = ">=3.12"
+dependencies = [
+  "numpy>=2.0",
+  "numba>=0.61",
+  "rasterio>=1.4",
+  "pyproj>=3.7",
+  "shapely>=2.1",
+  # DuckDB's extension host is not reachable from every build machine; the extension wheels
+  # replace INSTALL and must match the engine version exactly.
+  "duckdb==2.0.0",
+  "duckdb-extensions==2.0.0",
+  "duckdb-extension-httpfs==2.0.0",
+  "duckdb-extension-spatial==2.0.0",
+]
+
+[project.scripts]
+hydro3d = "hydro3d.cli:main"
+
+[dependency-groups]
+dev = [
+  "pytest>=8",
+  "hypothesis>=6.100",
+  "ruff>=0.6",
+  "mypy>=1.11",
+  # Test oracle only: its filled surface and upstream area are compared with ours.
+  "pyflwdir>=0.6",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/hydro3d"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "N", "SIM", "RUF", "BLE"]
+# Hebrew stream and place names appear in strings and comments.
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["numba.*", "rasterio.*", "pyflwdir.*", "shapely.*", "duckdb_extensions.*"]
+ignore_missing_imports = true
+follow_untyped_imports = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: full-size runs", "network: needs remote data"]

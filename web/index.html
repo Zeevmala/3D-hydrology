@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="he" dir="rtl" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data: https://s3.amazonaws.com; connect-src 'self' blob: data: https://s3.amazonaws.com; worker-src blob: 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="color-scheme" content="dark" />
+    <title>לאן זורם הגשם</title>
+    <meta name="description" content="מפה תלת־ממדית של הנחלים בישראל ובשכנותיה. בוחרים נקודה ורואים את הדרך של המים ממנה עד הים." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="לאן זורם הגשם · Where the rain goes" />
+    <meta property="og:description" content="A 3D map of the streams of Israel and its neighbours. Pick a point and see the path its water takes to the sea." />
+    <meta property="og:locale" content="he_IL" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta name="twitter:card" content="summary" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icons/icon-192.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <script src="lang.js"></script>
+  </head>
+  <body>
+    <div id="map" class="hy-map"></div>
+
+    <header id="top" class="hy-top">
+      <div class="hy-brand cw-control">
+        <h1 class="cw-title-2 hy-brand__title" data-i18n="title">לאן זורם הגשם</h1>
+        <span id="synthetic" class="cw-badge cw-badge--warning" hidden><span class="cw-badge__dot"></span><span data-i18n="synthetic"></span></span>
+      </div>
+      <form id="search" class="hy-search cw-control" role="search">
+        <label class="hy-visually-hidden" for="search-input" data-i18n="searchLabel"></label>
+        <input id="search-input" class="hy-input" type="search" list="localities" autocomplete="off" enterkeyhint="search" data-i18n-placeholder="searchPlaceholder" />
+        <datalist id="localities"></datalist>
+        <button class="cw-button cw-button--primary" type="submit" data-i18n="searchButton"></button>
+      </form>
+      <p id="status" class="hy-status cw-small" role="status" aria-live="polite" hidden></p>
+    </header>
+
+    <nav class="hy-controls" data-i18n-label="mapLabel">
+      <div class="cw-control hy-zoom">
+        <button id="zoom-in" class="cw-control__button" type="button" data-i18n-label="zoomIn">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" /></svg>
+        </button>
+        <button id="zoom-out" class="cw-control__button" type="button" data-i18n-label="zoomOut">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12" /></svg>
+        </button>
+      </div>
+      <div class="cw-control">
+        <button id="reset-view" class="cw-control__button" type="button" data-i18n-label="resetView">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9.5 10 4l7 5.5M5.5 8.5V16h9V8.5" /></svg>
+        </button>
+        <button id="toggle-basins" class="cw-control__button" type="button" aria-pressed="true" data-i18n-label="basins">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5 8 3l4 2.5L17 3v11.5L12 17l-4-2.5L3 17zM8 3v11.5M12 5.5V17" /></svg>
+        </button>
+        <button id="toggle-legend" class="cw-control__button" type="button" aria-pressed="true" aria-controls="legend" data-i18n-label="legendToggle">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5h9M8 10h9M8 15h9M3.5 5h1M3.5 10h1M3.5 15h1" /></svg>
+        </button>
+      </div>
+      <a id="lang-switch" class="cw-button hy-lang" data-i18n="langSwitch" href="?lang=en" hreflang="en"></a>
+    </nav>
+
+    <aside id="legend" class="cw-legend hy-legend" aria-labelledby="legend-title">
+      <h2 id="legend-title" class="cw-legend__title" data-i18n="legendTitle"></h2>
+      <ul id="legend-shares" class="cw-legend__list"></ul>
+      <p class="hy-legend__note"><span data-i18n="legendAreaNote"></span> <span data-i18n="legendArea"></span>: <bdi id="legend-area" class="cw-data"></bdi></p>
+      <h3 class="cw-legend__title" data-i18n="legendWidth"></h3>
+      <ul id="legend-widths" class="cw-legend__list hy-widths"></ul>
+      <div class="hy-slider">
+        <label for="exaggeration" class="cw-label" data-i18n="exaggeration"></label>
+        <output id="exaggeration-value" class="cw-data" for="exaggeration"></output>
+        <input id="exaggeration" type="range" />
+      </div>
+      <p id="legend-synthetic" class="hy-legend__note" hidden>
+        <span class="cw-badge cw-badge--warning"><span class="cw-badge__dot"></span><span data-i18n="synthetic"></span></span>
+        <span data-i18n="syntheticNote"></span>
+      </p>
+    </aside>
+
+    <section id="card" class="cw-place-card hy-card" aria-labelledby="card-title" aria-live="polite" hidden>
+      <div class="hy-card__head">
+        <span id="card-swatch" class="cw-legend__swatch"></span>
+        <h2 id="card-title" class="cw-place-card__title" tabindex="-1"></h2>
+        <button id="card-close" class="hy-icon-button" type="button" data-i18n-label="close">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg>
+        </button>
+      </div>
+      <p class="cw-place-card__meta"><bdi id="card-coords" class="cw-data" dir="ltr"></bdi></p>
+      <dl class="cw-place-card__rows">
+        <div id="card-distance-row" class="cw-place-card__row">
+          <dt data-i18n="distance"></dt>
+          <dd><bdi id="card-distance"></bdi></dd>
+        </div>
+        <div id="card-via-row" class="cw-place-card__row hy-card__via">
+          <dt data-i18n="onTheWay"></dt>
+          <dd id="card-via"></dd>
+        </div>
+      </dl>
+      <p id="card-note" class="hy-card__note" hidden></p>
+      <div class="cw-place-card__actions">
+        <a id="card-govmap" class="cw-button" target="_blank" rel="noopener noreferrer" data-i18n="govmap"></a>
+      </div>
+    </section>
+
+    <div id="error" class="hy-error" role="alert" hidden>
+      <h2 class="cw-title-2" data-i18n="errorTitle"></h2>
+      <p data-i18n="errorNote"></p>
+      <p id="error-detail" class="cw-data" dir="ltr"></p>
+    </div>
+
+    <footer class="hy-credits">
+      <span class="hy-credits__line" data-i18n="creditsShort" dir="ltr"></span>
+      <button id="about-open" class="hy-link-button" type="button" aria-haspopup="dialog" data-i18n="aboutData"></button>
+    </footer>
+
+    <dialog id="about" class="hy-about" aria-labelledby="about-title">
+      <div class="hy-card__head">
+        <h2 id="about-title" class="cw-title-2" data-i18n="aboutData"></h2>
+        <button id="about-close" class="hy-icon-button" type="button" data-i18n-label="close">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" /></svg>
+        </button>
+      </div>
+      <p id="about-synthetic" hidden>
+        <span class="cw-badge cw-badge--warning"><span class="cw-badge__dot"></span><span data-i18n="synthetic"></span></span>
+        <span data-i18n="syntheticNote"></span>
+      </p>
+      <p id="about-generated" class="cw-small"></p>
+      <h3 class="cw-body-strong" data-i18n="sourcesTitle"></h3>
+      <ul id="about-sources" class="hy-about__list"></ul>
+      <h3 class="cw-body-strong" data-i18n="creditsTitle"></h3>
+      <ul class="hy-about__list">
+        <li data-i18n="creditTerrain"></li>
+        <li data-i18n="creditCopernicus"></li>
+        <li data-i18n="creditNames"></li>
+        <li data-i18n="creditNaturalEarth"></li>
+        <li data-i18n="creditMethod"></li>
+        <li data-i18n="creditPattern"></li>
+        <li data-i18n="creditFonts"></li>
+        <li data-i18n="creditRenderer"></li>
+      </ul>
+    </dialog>
+
+    <noscript>
+      <p class="hy-noscript">המפה צריכה JavaScript. This map needs JavaScript.</p>
+    </noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,101 @@
+name: data
+
+# Rebuilds the real data and publishes it as the one asset of the release tagged "data".
+# pages.yml deploys that asset. Nothing is committed.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 3 6 * *" # monthly, off the hour; Overture publishes about once a month
+
+permissions: {}
+
+concurrency:
+  group: data
+  cancel-in-progress: false
+
+env:
+  ASSET: hydro3d-data.tar.gz
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      # DEM tiles, the Natural Earth file and the Overture extract of one release. Overture extracts
+      # are stored per release, so a new release is fetched even when this key hits.
+      - uses: actions/cache@v4
+        with:
+          path: pipeline/.cache
+          key: hydro3d-cache-${{ hashFiles('pipeline/uv.lock', 'pipeline/src/hydro3d/config.py') }}
+      - name: Install pipeline dependencies
+        run: uv sync --frozen
+        working-directory: pipeline
+      # Exits 1 on a validation miss: any known destination wrong, or a broken data contract invariant.
+      - name: Build the data
+        run: uv run hydro3d build --out ../web/public/data
+        working-directory: pipeline
+      - name: Real-data tests
+        run: uv run pytest -q -m slow
+        working-directory: pipeline
+      - name: Install web dependencies
+        run: npm ci
+        working-directory: web
+      - name: Read the data with the TypeScript reader
+        run: npm run verify:data
+        working-directory: web
+      - name: Summary
+        run: |
+          node -e '
+            const m = JSON.parse(require("fs").readFileSync("web/public/data/manifest.json", "utf8"));
+            const v = JSON.parse(require("fs").readFileSync("web/public/data/validation.json", "utf8"));
+            const mb = (n) => (n / 1e6).toFixed(2) + " MB";
+            const total = Object.values(m.files).reduce((sum, f) => sum + f.bytes, 0);
+            console.log("generated_at " + m.generated_at + ", Overture " + m.sources.find((s) => s.id === "overture").version);
+            console.log("segments " + m.counts.segments + ", named " + m.counts.named_segments + ", localities " + m.counts.localities);
+            console.log("known destinations " + v.known_destinations.passed + " of " + v.known_destinations.total);
+            for (const [name, f] of Object.entries(m.files)) console.log(name + " " + mb(f.bytes));
+            console.log("total " + mb(total));
+          ' | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Pack
+        run: tar -czf "$ASSET" -C web/public data
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hydro3d-data
+          path: ${{ env.ASSET }}
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the "data" release and replace its asset
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: hydro3d-data
+      - name: Replace the asset of the "data" release
+        run: |
+          notes="Output of hydro3d build, run ${GITHUB_RUN_ID} at ${GITHUB_SHA}. Deployed by pages.yml. Sources and licences are in data/manifest.json."
+          if gh release view data > /dev/null 2>&1; then
+            gh release edit data --notes "$notes"
+          else
+            gh release create data --title "Data" --notes "$notes" --target "$GITHUB_SHA"
+          fi
+          gh release upload data "$ASSET" --clobber
