@@ -2,6 +2,8 @@
 
 A 3D web map of where rain goes in Israel and its neighbours: pick a point and the map draws the flow line from there to its sea over 3D terrain, and names the streams on the way. `pipeline/` (Python) derives the stream network from the Copernicus GLO-30 DEM on an EPSG:2039 grid; `web/` (TypeScript, MapLibre GL JS 6) draws it and traces through it.
 
+**At a glance:** 51,734 stream segments derived from 49.4 M DEM cells in a 47 s build; 12 of 12 known destinations traced to the right sea; 86.5% of OpenStreetMap stream length lies within 100 m of a derived stream, which the network was not built from. Details are under [Measured](#measured) and [Validation](#validation).
+
 The design is `docs/designs/3d-hydrology.md`. Decisions are in `docs/brain/DECISIONS.md`, terms in `GLOSSARY.md`, status in `PROJECT_STATE.md`.
 
 ## Run
