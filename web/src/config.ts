@@ -6,7 +6,28 @@ export const DEM_MESH_MAXZOOM = 12;
 export const DEM_SHADE_MAXZOOM = 13;
 
 /** Hillshade strength, 0 to 1. Above the token default of 0.2: here the relief is the subject and it is drawn over the basin tint. */
-export const RELIEF_EXAGGERATION = 0.55;
+export const RELIEF_EXAGGERATION = 0.7;
+
+/**
+ * The lit-streams look. The basin tint is a hint; the lines carry the destination colour, each over
+ * a blurred glow of the same colour, and streams above `coreFromKm2` get a pale core that grows
+ * with upstream area, so the eye finds the main stems first.
+ */
+export const GLOW = {
+  basinTint: 0.1,
+  basinOutline: 0.45,
+  /** Glow width as a multiple of the line width, and its blur as a multiple of that. */
+  widthScale: 3.6,
+  blurScale: 2.8,
+  /** Glow opacity at 1 km² and at 10,000 km² of upstream area. */
+  opacity: [0.12, 0.5],
+  /** Line opacity at 1 km² and at 1,000 km². */
+  lineOpacity: [0.6, 1],
+  coreFromKm2: 100,
+  coreWidthScale: 0.4,
+  /** Core opacity at `coreFromKm2` and at 10,000 km². */
+  coreOpacity: [0, 0.85],
+} as const;
 
 export const EXAGGERATION = { initial: 1.5, min: 1, max: 3, step: 0.1 } as const;
 

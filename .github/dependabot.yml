@@ -7,6 +7,10 @@ updates:
     groups:
       web:
         patterns: ["*"]
+    ignore:
+      # The types follow the runtime: .factory/node-version is 22.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: uv
     directory: /pipeline
     schedule:
@@ -14,6 +18,13 @@ updates:
     groups:
       pipeline:
         patterns: ["*"]
+    ignore:
+      # Each duckdb-extension-* wheel pins duckdb to its own exact version, so the four move
+      # together by hand once the extensions for a new duckdb are on PyPI.
+      - dependency-name: "duckdb"
+      - dependency-name: "duckdb-extensions"
+      - dependency-name: "duckdb-extension-httpfs"
+      - dependency-name: "duckdb-extension-spatial"
   - package-ecosystem: github-actions
     directory: /
     schedule:

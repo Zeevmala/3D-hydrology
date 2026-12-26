@@ -32,7 +32,9 @@ export const LAYER = {
   basinFill: "basin-fill",
   basinOutline: "basin-outline",
   streamCasing: "stream-casing",
+  streamGlow: "stream-glow",
   streamLine: "stream-line",
+  streamCore: "stream-core",
   streamLabel: "stream-label",
   villageLabel: "village-label",
   townLabel: "town-label",
@@ -208,10 +210,15 @@ export function streamWidthPx(upareaKm2: number, zoom: number): number {
   return base * (a[1] + ((b[1] - a[1]) * (zoom - a[0])) / (b[0] - a[0]));
 }
 
-/** The same rule as `streamWidthPx`, as a style expression. `extra` px are added for a casing. */
-export function streamWidthExpression(extra = 0): ExpressionSpecification {
+/** The same rule as `streamWidthPx`, as a style expression: `scale` times the width, plus `extra` px (a casing). */
+export function streamWidthExpression(extra = 0, scale = 1): ExpressionSpecification {
   const base = ["+", WIDTH_BASE, ["*", WIDTH_PER_DECADE, ["log10", ["max", ["get", "uparea_km2"], 1]]]];
-  return ["interpolate", ["linear"], ["zoom"], ...WIDTH_ZOOM.flatMap(([zoom, factor]) => [zoom, ["+", extra, ["*", factor, base]]])] as ExpressionSpecification;
+  return ["interpolate", ["linear"], ["zoom"], ...WIDTH_ZOOM.flatMap(([zoom, factor]) => [zoom, ["+", extra, ["*", factor * scale, base]]])] as ExpressionSpecification;
+}
+
+/** A value that runs linearly in log10 of upstream area from `low` at `fromKm2` to `high` at `toKm2`, clamped outside. */
+export function byUpareaExpression(fromKm2: number, low: number, toKm2: number, high: number): ExpressionSpecification {
+  return ["interpolate", ["linear"], ["log10", ["max", ["get", "uparea_km2"], 1]], Math.log10(fromKm2), low, Math.log10(toKm2), high] as ExpressionSpecification;
 }
 
 export interface TrailData {

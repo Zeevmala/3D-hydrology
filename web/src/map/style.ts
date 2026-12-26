@@ -4,12 +4,12 @@
  * water polygons, our streams and our own labels.
  */
 import type { ExpressionSpecification, StyleSpecification } from "maplibre-gl";
-import { DEM_MESH_MAXZOOM, DEM_SHADE_MAXZOOM, RELIEF_EXAGGERATION } from "../config.ts";
+import { DEM_MESH_MAXZOOM, DEM_SHADE_MAXZOOM, GLOW, RELIEF_EXAGGERATION } from "../config.ts";
 import type { Dataset } from "../data/load.ts";
 import { cartowolf, fontFaces, withSlots, type Recipes } from "../design/maplibre.mjs";
 import tokens from "../design/tokens.json";
 import type { Lang } from "../i18n.ts";
-import { LAYER, SOURCE, localitiesGeoJson, minUpareaExpression, streamNamesGeoJson, streamWidthExpression, streamsGeoJson } from "./layers.ts";
+import { LAYER, SOURCE, byUpareaExpression, localitiesGeoJson, minUpareaExpression, streamNamesGeoJson, streamWidthExpression, streamsGeoJson } from "./layers.ts";
 import { DEM_PROTOCOL } from "./terrain.ts";
 
 export interface StyleOptions {
@@ -32,6 +32,9 @@ export const cw: Recipes = cartowolf("dark", "muted");
 
 /** Destinations 1 to 4 take the categorical palette in order; anything else (5) takes the other colour. */
 const DEST_COLOR = cw.categories(["get", "dest"], [1, 2, 3, 4]);
+
+/** The light end of the hydro ramp: the core of the large streams. */
+const PALE = cw.values.ramps["seq-hydro"]?.["3"]?.[2] as string;
 
 const EMPTY = { type: "FeatureCollection" as const, features: [] };
 
@@ -103,7 +106,7 @@ export function buildStyle(options: StyleOptions): StyleSpecification {
   // flattens the terrain, and a basin polygon over its own sea hides the water.
   const ground: AnyLayer[] = [
     { id: LAYER.background, type: "background", paint: { "background-color": color.land } },
-    { id: LAYER.basinFill, type: "fill", source: SOURCE.basins, ...basins.fill },
+    { id: LAYER.basinFill, type: "fill", source: SOURCE.basins, paint: { ...basins.fill.paint, "fill-opacity": GLOW.basinTint } },
     { id: LAYER.hillshade, type: "hillshade", source: SOURCE.demShade, paint: { ...relief.paint, "hillshade-exaggeration": RELIEF_EXAGGERATION } },
     { id: LAYER.water, type: "fill", source: SOURCE.water, paint: { "fill-color": color.water } },
     {
@@ -127,11 +130,43 @@ export function buildStyle(options: StyleOptions): StyleSpecification {
 
   let layers = withSlots(ground) as AnyLayer[];
   layers = insertBefore(layers, cw.slot.bottom, [
-    { id: LAYER.basinOutline, type: "line", source: SOURCE.basins, ...basins.outline },
+    { id: LAYER.basinOutline, type: "line", source: SOURCE.basins, layout: basins.outline.layout, paint: { ...basins.outline.paint, "line-opacity": GLOW.basinOutline } },
   ]);
   layers = insertBefore(layers, cw.slot.middle, [
     { id: LAYER.streamCasing, type: "line", source: SOURCE.streams, filter: streamFilter, layout: streams.casing.layout, paint: { ...streams.casing.paint, "line-width": streamWidthExpression(stroke.casing) } },
-    { id: LAYER.streamLine, type: "line", source: SOURCE.streams, filter: streamFilter, layout: streams.line.layout, paint: { ...streams.line.paint, "line-width": streamWidthExpression() } },
+    {
+      id: LAYER.streamGlow,
+      type: "line",
+      source: SOURCE.streams,
+      filter: streamFilter,
+      layout: streams.line.layout,
+      paint: {
+        "line-color": DEST_COLOR,
+        "line-width": streamWidthExpression(0, GLOW.widthScale),
+        "line-blur": streamWidthExpression(0, GLOW.blurScale),
+        "line-opacity": byUpareaExpression(1, GLOW.opacity[0], 10_000, GLOW.opacity[1]),
+      },
+    },
+    {
+      id: LAYER.streamLine,
+      type: "line",
+      source: SOURCE.streams,
+      filter: streamFilter,
+      layout: streams.line.layout,
+      paint: { ...streams.line.paint, "line-width": streamWidthExpression(), "line-opacity": byUpareaExpression(1, GLOW.lineOpacity[0], 1000, GLOW.lineOpacity[1]) },
+    },
+    {
+      id: LAYER.streamCore,
+      type: "line",
+      source: SOURCE.streams,
+      filter: ["all", streamFilter, [">=", ["get", "uparea_km2"], GLOW.coreFromKm2]],
+      layout: streams.line.layout,
+      paint: {
+        "line-color": PALE,
+        "line-width": streamWidthExpression(0, GLOW.coreWidthScale),
+        "line-opacity": byUpareaExpression(GLOW.coreFromKm2, GLOW.coreOpacity[0], 10_000, GLOW.coreOpacity[1]),
+      },
+    },
   ]);
   layers = insertBefore(layers, cw.slot.top, [
     { id: LAYER.trailOverlandCasing, type: "line", source: SOURCE.trailOverland, layout: round, paint: { "line-color": color.casing, "line-width": casingWidth } },

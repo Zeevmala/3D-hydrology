@@ -3,6 +3,8 @@
 export type Expression = unknown[];
 
 export interface Values {
+  /** Colour ramps by name, then by class count ("3" to "7"), dark to light. */
+  ramps: Record<string, Record<string, string[]>>;
   theme: "light" | "dark";
   emphasis: "default" | "muted";
   color: {

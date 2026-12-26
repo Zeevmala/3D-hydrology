@@ -5,7 +5,7 @@ import type { Dataset } from "../src/data/load.ts";
 import { parseManifest } from "../src/data/load.ts";
 import { SLOTS } from "../src/design/maplibre.mjs";
 import { LAYER, MIN_UPAREA_BY_ZOOM, SOURCE, localitiesGeoJson, minUpareaAtZoom, streamNamesGeoJson, streamWidthPx, streamsGeoJson, trailGeoJson, trailGradient } from "../src/map/layers.ts";
-import { buildStyle } from "../src/map/style.ts";
+import { buildStyle, cw } from "../src/map/style.ts";
 import { datasetFiles } from "./helpers/dataset.ts";
 import { encodeLookup, encodeNetwork } from "./helpers/encode.ts";
 import fc from "fast-check";
@@ -175,6 +175,22 @@ describe("buildStyle", () => {
     expect(ids.indexOf(LAYER.basinFill)).toBeLessThan(ids.indexOf(LAYER.hillshade));
     expect(ids.indexOf(LAYER.hillshade)).toBeLessThan(ids.indexOf(LAYER.water));
     expect(ids.indexOf(LAYER.water)).toBeLessThan(ids.indexOf(LAYER.basinOutline));
+  });
+
+  it("lights the streams: a blurred glow under each line, a pale core on the large ones, a faint basin tint", async () => {
+    const style = buildStyle({ ...options, dataset: await dataset() });
+    const ids = style.layers.map((layer) => layer.id);
+    const paint = (id: string): Record<string, unknown> => (style.layers.find((layer) => layer.id === id) as { paint: Record<string, unknown> }).paint;
+    expect(ids.indexOf(LAYER.streamCasing)).toBeLessThan(ids.indexOf(LAYER.streamGlow));
+    expect(ids.indexOf(LAYER.streamGlow)).toBeLessThan(ids.indexOf(LAYER.streamLine));
+    expect(ids.indexOf(LAYER.streamLine)).toBeLessThan(ids.indexOf(LAYER.streamCore));
+    expect(ids.indexOf(LAYER.streamCore)).toBeLessThan(ids.indexOf(SLOTS.middle));
+    // The glow takes the stream's own destination colour, so it never blurs one sea into another's.
+    expect(paint(LAYER.streamGlow)["line-color"]).toEqual(paint(LAYER.streamLine)["line-color"]);
+    expect(paint(LAYER.streamGlow)["line-blur"]).toBeDefined();
+    expect(paint(LAYER.streamCore)["line-color"]).toBe(cw.values.ramps["seq-hydro"]?.["3"]?.[2]);
+    // The tint only hints at the basin; the relief and the lines carry the picture.
+    expect(paint(LAYER.basinFill)["fill-opacity"]).toBeLessThanOrEqual(0.15);
   });
 
   it("draws a locality's dot from the zoom its label appears at", async () => {
