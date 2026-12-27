@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { decodeLookup, decodeNetwork } from "../src/data/format.ts";
 import { TraceError, trace } from "../src/data/trace.ts";

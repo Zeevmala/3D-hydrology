@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { FormatError, decodeLookup, decodeNetwork, lookupCell, networkInvariantErrors } from "../src/data/format.ts";
 import { encodeLookup, encodeNetwork } from "./helpers/encode.ts";

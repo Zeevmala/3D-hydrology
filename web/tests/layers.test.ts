@@ -8,7 +8,7 @@ import { LAYER, MIN_UPAREA_BY_ZOOM, SOURCE, localitiesGeoJson, minUpareaAtZoom, 
 import { buildStyle } from "../src/map/style.ts";
 import { datasetFiles } from "./helpers/dataset.ts";
 import { encodeLookup, encodeNetwork } from "./helpers/encode.ts";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { A, B, C, E, F, FIVE, FIVE_LOOKUP, G, H, I, forestArb } from "./helpers/networks.ts";
 
 const network = decodeNetwork(encodeNetwork(FIVE));
