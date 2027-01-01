@@ -99,7 +99,7 @@ jobs:
       page_url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   # The live site, as a reader gets it: every data file against its SHA-256 over HTTP, then the
   # twelve known places traced in a headless browser in Hebrew, in English and on a phone.
