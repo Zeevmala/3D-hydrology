@@ -81,7 +81,7 @@ jobs:
           grep -q '<base href="/' web/dist/404.html || { echo "::error::404.html has no base"; exit 1; }
           cmp web/public/data/manifest.json web/dist/data/manifest.json
           du -sh web/dist
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: web/dist
 
