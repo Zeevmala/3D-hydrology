@@ -37,7 +37,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       # DEM tiles, the Natural Earth file and the Overture extract of one release. Overture extracts
       # are stored per release, so a new release is fetched even when this key hits.
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: pipeline/.cache
           key: hydro3d-cache-${{ hashFiles('pipeline/uv.lock', 'pipeline/src/hydro3d/config.py') }}
